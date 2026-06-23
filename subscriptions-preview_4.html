@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subscriptions — design preview</title>
+<style>
+/*
+  STANDALONE DESIGN PREVIEW — Subscriptions page only.
+
+  This file is intentionally separate from inbox.html. It does not contain
+  the folder/subfolder/rules system, and changes to that system elsewhere
+  will never affect this file. It exists purely to show what the
+  Subscriptions page should look like, with a static (non-functional)
+  sidebar shell for visual context only — clicking other sidebar items
+  does nothing here.
+
+  The real, wired-up version of this exact page lives inside inbox.html
+  (search for "buildSubsPanel"). Build against that file for the working
+  app; use this file only as a visual reference for this one screen.
+*/
+:root {
+  --accent:        #d97706;
+  --accent-light:  #fef3c7;
+  --accent-text:   #92400e;
+  --bg-app:        #f0ece4;
+  --bg-sidebar:    #faf8f4;
+  --bg-main:       #ffffff;
+  --border:        #e8e2d8;
+  --border-light:  #f0ece4;
+  --text-primary:  #1a1a1a;
+  --text-secondary:#555555;
+  --text-muted:    #a39e94;
+  --radius:        8px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg-app);color:var(--text-primary);font-size:14px}
+
+.app{display:flex;height:100vh}
+.sidebar{width:220px;min-width:180px;background:var(--bg-sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+.sb-top{padding:16px 14px 12px;border-bottom:1px solid var(--border)}
+.sb-brand{font-size:16px;font-weight:700;color:var(--text-primary);letter-spacing:-0.3px}
+.sb-brand span{color:var(--accent)}
+.sb-tag{margin-top:10px;font-size:10px;color:var(--text-muted);background:var(--bg-app);border:1px solid var(--border);border-radius:6px;padding:5px 8px;line-height:1.4}
+
+.sb-scroll{flex:1;overflow-y:auto;padding:8px 8px 20px}
+.sb-section{font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.07em;padding:12px 6px 5px}
+.nav-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--radius);width:100%;text-align:left;font-size:13px;color:var(--text-secondary);font-weight:500;margin-bottom:1px;background:transparent;border:none}
+.nav-item.active{background:var(--accent-light);color:var(--accent-text);font-weight:700}
+.folder-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--radius);font-size:13px;color:var(--text-secondary);font-weight:500}
+.folder-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+
+.content{flex:1;overflow-y:auto}
+.panel{padding:20px;display:flex;flex-direction:column;gap:16px;max-width:640px}
+.panel-title{font-size:18px;font-weight:700;color:var(--text-primary);margin-bottom:4px}
+.panel-sub{font-size:13px;color:var(--text-muted)}
+.card{background:var(--bg-main);border:1px solid var(--border);border-radius:12px;padding:16px}
+
+.m-btn{padding:7px 16px;font-size:13px;border-radius:var(--radius);cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text-secondary);font-weight:600}
+.m-btn:hover{background:var(--bg-app)}
+.m-btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+.m-btn.pri:hover{opacity:0.9}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Static sidebar shell for visual context only — not functional -->
+  <div class="sidebar">
+    <div class="sb-top">
+      <div class="sb-brand">in<span>box</span></div>
+      <div class="sb-tag">Static preview — sidebar is not wired up in this file</div>
+    </div>
+    <div class="sb-scroll">
+      <div class="sb-section">Views</div>
+      <div class="nav-item">🗂 All mail</div>
+      <div class="nav-item active">📰 Subscriptions</div>
+
+      <div class="sb-section">Folders</div>
+      <div class="folder-row"><span class="folder-dot" style="background:#86efac"></span>Work</div>
+      <div class="folder-row"><span class="folder-dot" style="background:#FAC775"></span>Finance</div>
+      <div class="folder-row"><span class="folder-dot" style="background:#93c5fd"></span>Personal</div>
+
+      <div class="sb-section">Settings</div>
+      <div class="nav-item">⚙ Folder rules</div>
+      <div class="nav-item">🎨 Customise</div>
+    </div>
+  </div>
+
+  <!-- The actual Subscriptions page being previewed -->
+  <div class="main">
+    <div class="content" id="content"></div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const DEMO_SUBS = [
+  { name: 'Netflix',          price: 15.99, color: '#7F77DD', renews: '3 days',    notes: ['Membership renewal email received 2 days ago','Payment confirmation received this week','Renews on the 24th of each month'] },
+  { name: 'PlayStation Plus', price: 14.99, color: '#378ADD', renews: '15.5 days', notes: ['Payment receipt received last month','Auto-renewal confirmed for next cycle','No price changes detected'] },
+  { name: 'Spotify',          price: 11.99, color: '#1D9E75', renews: '9 days',    notes: ['Renewal reminder received last week','Payment received on schedule'] },
+  { name: 'iCloud Storage',   price: 8.99,  color: '#EF9F27', renews: '21 days',   notes: ['Receipt found in Apple emails','Storage plan unchanged for 6 months'] },
+  { name: 'Disney+',          price: 12.99, color: '#D85A30', renews: '6 days',    notes: ['Price increase notification received','New price takes effect next billing cycle','Renewal reminder sent 3 days ago'] },
+  { name: 'Amazon Prime',     price: 8.99,  color: '#D4537E', renews: '18 days',   notes: ['Annual renewal notice received','Payment method confirmed on file'] },
+];
+let subsChart = null;
+let subsSelectedIdx = null;
+
+function buildSubsPanel() {
+  const wrap = document.createElement('div'); wrap.className='panel';
+  const total = DEMO_SUBS.reduce((s,x)=>s+x.price,0);
+  wrap.innerHTML = `
+  <div><div class="panel-title">Subscriptions</div><div class="panel-sub">Recurring payments found in your inbox.</div></div>
+  <div class="card">
+    <div id="subs-legend" style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:12px;font-size:12px;color:var(--text-secondary)"></div>
+    <div style="position:relative;width:100%;height:260px;margin-bottom:0.5rem">
+      <canvas id="subs-donut"></canvas>
+      <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none">
+        <div id="subs-stat-spend" style="font-size:26px;font-weight:700;color:var(--text-primary)">£${total.toFixed(0)}</div>
+        <div id="subs-stat-count" style="font-size:13px;color:var(--text-secondary);margin-top:2px">${DEMO_SUBS.length} active subs</div>
+        <div id="subs-stat-pct" style="font-size:11px;color:var(--text-muted);margin-top:2px">100% of est. monthly spend</div>
+      </div>
+    </div>
+  </div>
+  <div id="subs-back-row" style="display:none">
+    <button class="m-btn" onclick="subsResetView()">← Back to total</button>
+  </div>
+  <div id="subs-detail-panel" style="display:none" class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div id="subs-detail-dot" style="width:12px;height:12px;border-radius:3px;flex-shrink:0"></div>
+        <span id="subs-detail-name" style="font-size:15px;font-weight:700"></span>
+      </div>
+      <span id="subs-detail-price" style="font-size:18px;font-weight:700"></span>
+    </div>
+    <div id="subs-detail-sub" style="font-size:12px;color:var(--text-muted);margin-bottom:14px"></div>
+    <div style="border-top:1px solid var(--border-light);padding-top:12px">
+      <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">Found in your inbox</div>
+      <div id="subs-detail-notes" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>`;
+
+  setTimeout(buildSubsChart, 0);
+  return wrap;
+}
+
+function buildSubsChart() {
+  const canvas = document.getElementById('subs-donut');
+  if (!canvas) return;
+  const legend = document.getElementById('subs-legend');
+  legend.innerHTML = DEMO_SUBS.map((s,i)=>
+    `<span style="display:flex;align-items:center;gap:6px;cursor:pointer" onclick="subsSelect(${i})">
+      <span style="width:9px;height:9px;border-radius:2px;background:${s.color};flex-shrink:0"></span>${s.name}
+    </span>`
+  ).join('');
+
+  if (subsChart) subsChart.destroy();
+  subsChart = new Chart(canvas, {
+    type: 'doughnut',
+    data: { labels: DEMO_SUBS.map(s=>s.name), datasets: [{ data: DEMO_SUBS.map(s=>s.price), backgroundColor: DEMO_SUBS.map(s=>s.color), borderWidth: 0 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '72%',
+      plugins: {
+        legend: { display: false },
+        tooltip: { enabled: true, position: 'nearest', yAlign: 'bottom', backgroundColor: '#1a1a1a', titleColor: '#fff', bodyColor: '#fff', padding: 10, cornerRadius: 6, displayColors: false,
+          callbacks: { label: (ctx) => ctx.label + ': £' + ctx.parsed.toFixed(2) + '/mo' } }
+      },
+      onClick: (evt, els) => { if (els.length) subsSelect(els[0].index); },
+      onHover: (evt, els) => { evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; }
+    }
+  });
+}
+
+function subsSelect(i) {
+  subsSelectedIdx = i;
+  const sub = DEMO_SUBS[i];
+  const total = DEMO_SUBS.reduce((s,x)=>s+x.price,0);
+  subsChart.data.datasets[0].backgroundColor = DEMO_SUBS.map((s,idx)=> idx===i ? s.color : s.color + '33');
+  subsChart.update();
+  const pct = (sub.price/total*100).toFixed(1);
+  document.getElementById('subs-stat-spend').textContent = '£' + sub.price.toFixed(2);
+  document.getElementById('subs-stat-count').textContent = sub.name;
+  document.getElementById('subs-stat-pct').textContent = pct + '% of monthly spend';
+  document.getElementById('subs-back-row').style.display = 'block';
+  document.getElementById('subs-detail-panel').style.display = 'block';
+  document.getElementById('subs-detail-dot').style.background = sub.color;
+  document.getElementById('subs-detail-name').textContent = sub.name;
+  document.getElementById('subs-detail-price').textContent = '£' + sub.price.toFixed(2) + '/mo';
+  document.getElementById('subs-detail-sub').textContent = 'Renews in ' + sub.renews + ' · ' + pct + '% of total monthly spend';
+  document.getElementById('subs-detail-notes').innerHTML = sub.notes.map(n=>
+    `<div style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--text-secondary)">
+      <span style="color:${sub.color};flex-shrink:0">✉</span><span>${n}</span>
+    </div>`).join('');
+}
+
+function subsResetView() {
+  subsSelectedIdx = null;
+  const total = DEMO_SUBS.reduce((s,x)=>s+x.price,0);
+  subsChart.data.datasets[0].backgroundColor = DEMO_SUBS.map(s=>s.color);
+  subsChart.update();
+  document.getElementById('subs-stat-spend').textContent = '£' + total.toFixed(0);
+  document.getElementById('subs-stat-count').textContent = DEMO_SUBS.length + ' active subs';
+  document.getElementById('subs-stat-pct').textContent = '100% of est. monthly spend';
+  document.getElementById('subs-back-row').style.display = 'none';
+  document.getElementById('subs-detail-panel').style.display = 'none';
+}
+
+document.getElementById('content').appendChild(buildSubsPanel());
+</script>
+</body>
+</html>
